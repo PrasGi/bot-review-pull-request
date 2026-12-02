@@ -66,6 +66,37 @@ describe("mapFindingsToReplies", () => {
     expect(bundles[0]?.replies).toHaveLength(1);
   });
 
+  it("offers a PR conversation comment posted after the review to every finding thread", () => {
+    const bundles = mapFindingsToReplies({
+      findings: [finding(), finding({ path: "src/b.ts", line: 4 })],
+      botComments: [botComment(100, "src/a.ts", 10), botComment(101, "src/b.ts", 4)],
+      allComments: [],
+      issueComments: [
+        { id: 300, body: "Both lines already have it, see L322", user: { login: "author" }, created_at: "2026-01-02T00:00:00Z" },
+      ],
+      botLogin: "bot",
+      since: SINCE,
+    });
+    expect(bundles.map((b) => b.commentId)).toEqual([100, 101]);
+    expect(bundles[0]?.replies.map((r) => r.body)).toEqual(["Both lines already have it, see L322"]);
+  });
+
+  it("ignores conversation comments from the bot, other bots, or before the review", () => {
+    const bundles = mapFindingsToReplies({
+      findings: [finding()],
+      botComments: [botComment(100, "src/a.ts", 10)],
+      allComments: [],
+      issueComments: [
+        { id: 301, body: "Reviewing this pull request.", user: { login: "bot" }, created_at: "2026-01-02T00:00:00Z" },
+        { id: 302, body: "Preview deployed", user: { login: "vercel[bot]", type: "Bot" }, created_at: "2026-01-02T00:00:00Z" },
+        { id: 303, body: "old", user: { login: "author" }, created_at: "2025-12-31T00:00:00Z" },
+      ],
+      botLogin: "bot",
+      since: SINCE,
+    });
+    expect(bundles).toHaveLength(0);
+  });
+
   it("ignores replies authored by the bot itself", () => {
     const bundles = mapFindingsToReplies({
       findings: [finding()],

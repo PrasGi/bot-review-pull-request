@@ -52,6 +52,38 @@ export async function fetchAllPrComments(
   return comments;
 }
 
+export interface IssueComment {
+  id: number;
+  body: string;
+  user: { login: string; type?: string };
+  created_at: string;
+}
+
+/** The PR's conversation comments (not tied to a diff line), oldest first. */
+export async function fetchPrIssueComments(
+  token: string,
+  owner: string,
+  repo: string,
+  prNumber: number,
+): Promise<IssueComment[]> {
+  const comments: IssueComment[] = [];
+  const MAX_PAGES = 5;
+  let page = 1;
+  for (;;) {
+    const result = await ghRequest<IssueComment[]>(
+      `/repos/${owner}/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`,
+      token,
+    );
+    if (!result.ok) {
+      throw new Error(`fetch PR issue comments failed: ${result.status}`);
+    }
+    comments.push(...result.data);
+    if (result.data.length < 100 || page >= MAX_PAGES) break;
+    page += 1;
+  }
+  return comments;
+}
+
 export async function postReviewCommentReply(
   token: string,
   owner: string,

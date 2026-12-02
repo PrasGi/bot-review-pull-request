@@ -25,6 +25,7 @@ import {
 import {
   fetchReviewInlineComments,
   fetchAllPrComments,
+  fetchPrIssueComments,
   postReviewCommentReply,
 } from "@/lib/github/replies";
 import {
@@ -231,9 +232,10 @@ async function runReplyReview(params: {
     return { kind: "noop" };
   }
 
-  const [botComments, allComments] = await Promise.all([
+  const [botComments, allComments, issueComments] = await Promise.all([
     fetchReviewInlineComments(token, owner, repoName, prNumber, prev.githubReviewId),
     fetchAllPrComments(token, owner, repoName, prNumber),
+    fetchPrIssueComments(token, owner, repoName, prNumber),
   ]);
 
   const since = prev.lastEvaluatedReplyAt ?? prev.submittedAt;
@@ -241,6 +243,7 @@ async function runReplyReview(params: {
     findings: prev.findings,
     botComments,
     allComments,
+    issueComments,
     botLogin,
     since,
   });

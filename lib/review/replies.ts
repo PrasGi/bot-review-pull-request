@@ -7,7 +7,7 @@ import type {
 } from "@/lib/db/types";
 import type { AIProvider, AIUsage } from "@/lib/ai/provider";
 import { stripJsonFences } from "@/lib/ai/provider";
-import type { ReviewComment } from "@/lib/github/replies";
+import type { IssueComment, ReviewComment } from "@/lib/github/replies";
 import {
   buildReplyEvaluationMessages,
   type ReplyEvalFinding,
@@ -27,11 +27,31 @@ export function mapFindingsToReplies(params: {
   findings: Finding[];
   botComments: ReviewComment[];
   allComments: ReviewComment[];
+  /** PR conversation comments. Authors often answer a finding there instead of in its thread. */
+  issueComments?: IssueComment[];
   botLogin: string;
   since: Date;
 }): ReplyBundle[] {
   const { findings, botComments, allComments, botLogin, since } = params;
   const sinceMs = since.getTime();
+
+  // A conversation comment is not tied to one finding, so it is offered to every
+  // finding thread and the evaluator decides which findings it answers.
+  const generalReplies: ReviewComment[] = (params.issueComments ?? [])
+    .filter(
+      (c) =>
+        c.user.login !== botLogin &&
+        c.user.type !== "Bot" &&
+        new Date(c.created_at).getTime() > sinceMs,
+    )
+    .map((c) => ({
+      id: c.id,
+      path: "",
+      line: null,
+      body: c.body,
+      user: { login: c.user.login },
+      created_at: c.created_at,
+    }));
 
   const repliesByParent = new Map<number, ReviewComment[]>();
   for (const c of allComments) {
@@ -49,8 +69,8 @@ export function mapFindingsToReplies(params: {
     if (!finding) continue;
     const anchor = matchAnchorComment(finding, botComments, i);
     if (!anchor) continue;
-    const replies = repliesByParent.get(anchor.id);
-    if (!replies || replies.length === 0) continue;
+    const replies = [...(repliesByParent.get(anchor.id) ?? []), ...generalReplies];
+    if (replies.length === 0) continue;
     replies.sort(
       (a, b) =>
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
