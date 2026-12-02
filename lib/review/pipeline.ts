@@ -23,13 +23,13 @@ import {
   type InlineComment,
 } from "@/lib/github/pr";
 import {
-  fetchReviewInlineComments,
   fetchAllPrComments,
   fetchPrIssueComments,
   postReviewCommentReply,
 } from "@/lib/github/replies";
 import {
   mapFindingsToReplies,
+  reviewThreadComments,
   evaluateReplies,
   computeReplyVerdict,
 } from "@/lib/review/replies";
@@ -232,11 +232,11 @@ async function runReplyReview(params: {
     return { kind: "noop" };
   }
 
-  const [botComments, allComments, issueComments] = await Promise.all([
-    fetchReviewInlineComments(token, owner, repoName, prNumber, prev.githubReviewId),
+  const [allComments, issueComments] = await Promise.all([
     fetchAllPrComments(token, owner, repoName, prNumber),
     fetchPrIssueComments(token, owner, repoName, prNumber),
   ]);
+  const botComments = reviewThreadComments(allComments, prev.githubReviewId);
 
   const since = prev.lastEvaluatedReplyAt ?? prev.submittedAt;
   const bundles = mapFindingsToReplies({

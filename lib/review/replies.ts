@@ -23,6 +23,20 @@ export interface ReplyBundle {
   replies: ReviewComment[];
 }
 
+/**
+ * The review's own top-level inline comments, taken from the PR comment list.
+ * GitHub's per-review comments endpoint omits `line`, so a finding could never be
+ * matched to its thread from there.
+ */
+export function reviewThreadComments(
+  allComments: ReviewComment[],
+  reviewId: number,
+): ReviewComment[] {
+  return allComments.filter(
+    (c) => c.pull_request_review_id === reviewId && c.in_reply_to_id == null,
+  );
+}
+
 export function mapFindingsToReplies(params: {
   findings: Finding[];
   botComments: ReviewComment[];
@@ -55,7 +69,7 @@ export function mapFindingsToReplies(params: {
 
   const repliesByParent = new Map<number, ReviewComment[]>();
   for (const c of allComments) {
-    if (c.in_reply_to_id === undefined) continue;
+    if (c.in_reply_to_id == null) continue;
     if (c.user.login === botLogin) continue;
     if (new Date(c.created_at).getTime() <= sinceMs) continue;
     const list = repliesByParent.get(c.in_reply_to_id) ?? [];

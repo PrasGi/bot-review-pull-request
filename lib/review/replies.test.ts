@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   mapFindingsToReplies,
+  reviewThreadComments,
   evaluateReplies,
   computeReplyVerdict,
 } from "@/lib/review/replies";
@@ -51,6 +52,18 @@ function reply(
 }
 
 const SINCE = new Date("2026-01-01T00:00:00Z");
+
+describe("reviewThreadComments", () => {
+  it("keeps the review's top-level comments, with their line, and drops replies and other reviews", () => {
+    const own = { ...botComment(100, "AGENTS.md", 323), pull_request_review_id: 7, in_reply_to_id: null };
+    const comments: ReviewComment[] = [
+      own,
+      { ...reply(200, 100, "author", "2026-01-02T00:00:00Z"), pull_request_review_id: 8 },
+      { ...botComment(101, "src/a.ts", 10), pull_request_review_id: 6 },
+    ];
+    expect(reviewThreadComments(comments, 7)).toEqual([own]);
+  });
+});
 
 describe("mapFindingsToReplies", () => {
   it("maps a finding to author replies via order + path/line", () => {

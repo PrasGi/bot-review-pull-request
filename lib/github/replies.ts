@@ -2,30 +2,13 @@ import { ghRequest } from "@/lib/github/http";
 
 export interface ReviewComment {
   id: number;
-  in_reply_to_id?: number;
+  in_reply_to_id?: number | null;
   pull_request_review_id?: number;
   path: string;
   line: number | null;
   body: string;
   user: { login: string };
   created_at: string;
-}
-
-export async function fetchReviewInlineComments(
-  token: string,
-  owner: string,
-  repo: string,
-  prNumber: number,
-  reviewId: number,
-): Promise<ReviewComment[]> {
-  const result = await ghRequest<ReviewComment[]>(
-    `/repos/${owner}/${repo}/pulls/${prNumber}/reviews/${reviewId}/comments?per_page=100`,
-    token,
-  );
-  if (!result.ok) {
-    throw new Error(`fetch review comments failed: ${result.status}`);
-  }
-  return result.data;
 }
 
 export async function fetchAllPrComments(
